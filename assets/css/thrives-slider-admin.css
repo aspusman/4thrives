@@ -1,0 +1,74 @@
+.thrives-admin__intro code {
+	font-size: 14px;
+}
+
+.thrives-admin-slide {
+	display: grid;
+	grid-template-columns: 180px minmax(0, 1fr);
+	gap: 16px 20px;
+	margin: 0 0 16px;
+	padding: 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.thrives-admin-slide__media {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.thrives-admin-slide__shot {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.thrives-admin-slide__label {
+	font-weight: 600;
+}
+
+.thrives-admin-slide__preview {
+	width: 180px;
+	height: 100px;
+	object-fit: cover;
+	background: #101010;
+}
+
+.thrives-admin-slide__fields {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px 16px;
+}
+
+.thrives-admin-slide__fields label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-weight: 600;
+}
+
+.thrives-admin-slide__fields label:last-child {
+	grid-column: 1 / -1;
+}
+
+.thrives-admin-slide__fields input {
+	width: 100%;
+	font-weight: 400;
+}
+
+.thrives-admin-slide__actions {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+@media (max-width: 782px) {
+	.thrives-admin-slide,
+	.thrives-admin-slide__fields {
+		grid-template-columns: 1fr;
+	}
+}
