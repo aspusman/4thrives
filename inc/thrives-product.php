@@ -265,6 +265,14 @@ function thrives_single_html() {
 		}
 	}
 
+	$personal_fee = ( function_exists( 'thrives_personal_mode' ) && 'none' !== thrives_personal_mode( $product ) ) ? thrives_personal_fee( $product ) : 0.0;
+	$money        = static function ( $amount, $extra ) {
+		if ( '' === $amount || null === $amount || ! function_exists( 'thrives_bag_money' ) ) {
+			return '';
+		}
+		return thrives_bag_money( (float) $amount + $extra );
+	};
+
 	$variations = array();
 	if ( $product->is_type( 'variable' ) ) {
 		foreach ( $product->get_children() as $child_id ) {
@@ -289,7 +297,8 @@ function thrives_single_html() {
 				'id'    => $variation->get_id(),
 				'color' => $color_slug,
 				'size'  => $size_slug,
-				'price' => function_exists( 'thrives_bag_money' ) ? thrives_bag_money( $variation->get_price() ) : '',
+				'price'       => $money( $variation->get_price(), 0.0 ),
+				'priceCustom' => $money( $variation->get_price(), $personal_fee ),
 			);
 		}
 	}
@@ -300,6 +309,9 @@ function thrives_single_html() {
 		'variable'   => $product->is_type( 'variable' ),
 		'needsSize'  => ! empty( $sizes ),
 		'variations' => $variations,
+		'personalFee'=> $personal_fee > 0,
+		'basePrice'  => $product->is_type( 'variable' ) ? '' : $money( $product->get_price(), 0.0 ),
+		'baseCustom' => $product->is_type( 'variable' ) ? '' : $money( $product->get_price(), $personal_fee ),
 	);
 
 	ob_start();

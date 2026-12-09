@@ -177,14 +177,25 @@ function thrives_personal_fields( $product ) {
 	}
 
 	$fee  = thrives_personal_fee( $product );
-	$note = __( 'Optional', 'hello-elementor-child' );
+	$note = __( 'Standard', 'hello-elementor-child' );
+	$fee_note = '';
 	if ( $fee > 0 ) {
-		$note .= ' · +' . thrives_personal_money( $fee );
+		/* translators: %s: customization fee */
+		$fee_note = sprintf( __( 'Customization is an extra %s.', 'hello-elementor-child' ), thrives_personal_money( $fee ) );
 	}
 
 	ob_start();
 	?>
 	<style>
+		.thrives-personal__choice{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 12px}
+		.thrives-single button.thrives-personal__opt,
+		.thrives-single button.thrives-personal__opt:hover,
+		.thrives-single button.thrives-personal__opt:focus,
+		.thrives-single button.thrives-personal__opt:active{display:inline-flex;align-items:center;justify-content:center;height:43px;margin:0;padding:0 18px;border:1px solid #d4d4d4;border-radius:0;background:#fff;box-shadow:none;color:#111;font-family:Roboto,sans-serif;font-size:13px;font-weight:500;line-height:1;cursor:pointer}
+		.thrives-single button.thrives-personal__opt.is-selected{border-color:#111;background:#111;color:#fff}
+		.thrives-personal__fee{margin:0 0 10px;color:#d32f2f;font-size:12px;font-weight:500;line-height:1.5}
+		.thrives-personal:not(.is-custom)::after{display:none}
+		.thrives-personal__input.is-invalid input{border-color:#d32f2f}
 		.thrives-personal__inputs{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
 		.thrives-personal[data-mode="name_number"] .thrives-personal__inputs{grid-template-columns:minmax(0,1fr) 96px}
 		.thrives-personal__input{display:flex;flex-direction:column;gap:6px;margin:0}
@@ -197,17 +208,25 @@ function thrives_personal_fields( $product ) {
 	<div class="thrives-single__field thrives-personal" data-mode="<?php echo esc_attr( $mode ); ?>">
 		<p class="thrives-single__label">
 			<?php esc_html_e( 'Customize', 'hello-elementor-child' ); ?>
-			<span class="thrives-single__color-name"><?php echo esc_html( $note ); ?></span>
+			<span class="thrives-single__color-name thrives-personal__state"><?php echo esc_html( $note ); ?></span>
 		</p>
+		<div class="thrives-personal__choice" role="group" aria-label="<?php esc_attr_e( 'Customization', 'hello-elementor-child' ); ?>">
+			<button type="button" class="thrives-personal__opt is-selected" data-personal="standard" data-label="<?php esc_attr_e( 'Standard', 'hello-elementor-child' ); ?>" aria-pressed="true"><?php esc_html_e( 'Standard', 'hello-elementor-child' ); ?></button>
+			<button type="button" class="thrives-personal__opt" data-personal="custom" data-label="<?php esc_attr_e( 'Customized', 'hello-elementor-child' ); ?>" aria-pressed="false" aria-controls="thrives-personal-body" aria-expanded="false"><?php esc_html_e( 'Customized', 'hello-elementor-child' ); ?></button>
+		</div>
+		<div class="thrives-personal__body" id="thrives-personal-body" hidden>
+		<?php if ( '' !== $fee_note ) : ?>
+			<p class="thrives-personal__fee"><?php echo esc_html( $fee_note ); ?></p>
+		<?php endif; ?>
 		<div class="thrives-personal__inputs">
 			<label class="thrives-personal__input">
-				<span><?php esc_html_e( 'Name', 'hello-elementor-child' ); ?></span>
-				<input type="text" name="thrives_personal_name" maxlength="<?php echo esc_attr( THRIVES_PERSONAL_NAME_MAX ); ?>" autocomplete="off" spellcheck="false" placeholder="<?php esc_attr_e( 'YOUR NAME', 'hello-elementor-child' ); ?>">
+				<span><?php esc_html_e( 'Name *', 'hello-elementor-child' ); ?></span>
+				<input type="text" name="thrives_personal_name" maxlength="<?php echo esc_attr( THRIVES_PERSONAL_NAME_MAX ); ?>" autocomplete="off" spellcheck="false" placeholder="<?php esc_attr_e( 'YOUR NAME', 'hello-elementor-child' ); ?>" aria-required="true">
 			</label>
 			<?php if ( 'name_number' === $mode ) : ?>
 				<label class="thrives-personal__input">
-					<span><?php esc_html_e( 'Number', 'hello-elementor-child' ); ?></span>
-					<input type="text" name="thrives_personal_number" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="10">
+					<span><?php esc_html_e( 'Number *', 'hello-elementor-child' ); ?></span>
+					<input type="text" name="thrives_personal_number" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="10" aria-required="true">
 				</label>
 			<?php endif; ?>
 		</div>
@@ -222,10 +241,59 @@ function thrives_personal_fields( $product ) {
 			}
 			?>
 		</p>
+		</div>
 	</div>
 	<?php
 	return ob_get_clean();
 }
+
+/**
+ * Whether the add-to-cart request chose "Customized".
+ * Requests without the toggle (older pages) count as customized when a name or number was sent.
+ *
+ * @return bool
+ */
+function thrives_personal_chosen() {
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce add-to-cart request.
+	if ( isset( $_POST['thrives_personal_choice'] ) ) {
+		return 'custom' === sanitize_key( wp_unslash( $_POST['thrives_personal_choice'] ) );
+	}
+	return ! empty( $_POST['thrives_personal_name'] ) || ! empty( $_POST['thrives_personal_number'] );
+	// phpcs:enable
+}
+
+/**
+ * "Customized" needs a name, and a number on jerseys.
+ *
+ * @param bool $passed     Validation so far.
+ * @param int  $product_id Product ID.
+ * @return bool
+ */
+function thrives_personal_validate( $passed, $product_id ) {
+	if ( ! $passed || ! thrives_personal_chosen() ) {
+		return $passed;
+	}
+	$mode = thrives_personal_mode( $product_id );
+	if ( 'none' === $mode ) {
+		return $passed;
+	}
+
+	// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce add-to-cart request.
+	$name   = isset( $_POST['thrives_personal_name'] ) ? thrives_personal_clean_name( $_POST['thrives_personal_name'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$number = isset( $_POST['thrives_personal_number'] ) ? thrives_personal_clean_number( $_POST['thrives_personal_number'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	// phpcs:enable
+
+	if ( '' === $name ) {
+		wc_add_notice( __( 'Enter the name to print.', 'hello-elementor-child' ), 'error' );
+		return false;
+	}
+	if ( 'name_number' === $mode && '' === $number ) {
+		wc_add_notice( __( 'Enter the shirt number to print.', 'hello-elementor-child' ), 'error' );
+		return false;
+	}
+	return $passed;
+}
+add_filter( 'woocommerce_add_to_cart_validation', 'thrives_personal_validate', 10, 2 );
 
 /* -------------------------------------------------------------------------
  * Cart
@@ -242,7 +310,7 @@ function thrives_personal_fields( $product ) {
 function thrives_personal_cart_item_data( $data, $product_id, $variation_id ) {
 	unset( $variation_id );
 	$mode = thrives_personal_mode( $product_id );
-	if ( 'none' === $mode ) {
+	if ( 'none' === $mode || ! thrives_personal_chosen() ) {
 		return $data;
 	}
 
