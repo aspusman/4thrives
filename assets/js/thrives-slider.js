@@ -1592,6 +1592,71 @@
 			return null;
 		}
 
+		// Standard / Customized toggle.
+		var personal = root.querySelector(".thrives-personal");
+		var personalBody = personal ? personal.querySelector(".thrives-personal__body") : null;
+		var personalState = personal ? personal.querySelector(".thrives-personal__state") : null;
+		var custom = false;
+
+		function refreshPrice() {
+			if (!priceEl) {
+				return;
+			}
+			var found = data.variable ? match() : null;
+			var text = "";
+			if (found) {
+				text = custom && found.priceCustom ? found.priceCustom : found.price;
+			} else if (!data.variable) {
+				text = custom && data.baseCustom ? data.baseCustom : data.basePrice;
+			}
+			if (text) {
+				priceEl.textContent = text;
+			}
+		}
+
+		function setCustom(on) {
+			custom = !!on;
+			if (!personal) {
+				return;
+			}
+			personal.classList.toggle("is-custom", custom);
+			if (personalBody) {
+				personalBody.hidden = !custom;
+			}
+			personal.querySelectorAll(".thrives-personal__opt").forEach(function (button) {
+				var selected = (button.getAttribute("data-personal") === "custom") === custom;
+				button.classList.toggle("is-selected", selected);
+				button.setAttribute("aria-pressed", selected ? "true" : "false");
+				if (button.hasAttribute("aria-expanded")) {
+					button.setAttribute("aria-expanded", custom ? "true" : "false");
+				}
+				if (selected && personalState) {
+					personalState.textContent = button.getAttribute("data-label") || "";
+				}
+			});
+			personal.querySelectorAll(".thrives-personal__input").forEach(function (label) {
+				label.classList.remove("is-invalid");
+			});
+			if (custom) {
+				var firstInput = personal.querySelector(".thrives-personal input[name]");
+				if (firstInput) {
+					firstInput.focus();
+				}
+			}
+			if (notice) {
+				notice.textContent = "";
+			}
+			refreshPrice();
+		}
+
+		if (personal) {
+			personal.querySelectorAll(".thrives-personal__opt").forEach(function (button) {
+				button.addEventListener("click", function () {
+					setCustom(button.getAttribute("data-personal") === "custom");
+				});
+			});
+		}
+
 		root.querySelectorAll(".thrives-single__swatch").forEach(function (button) {
 			button.addEventListener("click", function () {
 				color = button.getAttribute("data-color") || "";
@@ -1603,10 +1668,7 @@
 				if (colorName) {
 					colorName.textContent = button.getAttribute("data-label") || "";
 				}
-				var found = match();
-				if (found && priceEl && found.price) {
-					priceEl.textContent = found.price;
-				}
+				refreshPrice();
 				if (notice) {
 					notice.textContent = "";
 				}
@@ -1621,10 +1683,7 @@
 					other.classList.toggle("is-selected", on);
 					other.setAttribute("aria-pressed", on ? "true" : "false");
 				});
-				var found = match();
-				if (found && priceEl && found.price) {
-					priceEl.textContent = found.price;
-				}
+				refreshPrice();
 				if (notice) {
 					notice.textContent = "";
 				}
@@ -1769,15 +1828,42 @@
 				}
 				return;
 			}
+			if (personal && custom) {
+				var missing = null;
+				personal.querySelectorAll(".thrives-personal input[name]").forEach(function (input) {
+					var empty = !input.value.trim();
+					var label = input.closest(".thrives-personal__input");
+					if (label) {
+						label.classList.toggle("is-invalid", empty);
+					}
+					if (empty && !missing) {
+						missing = input;
+					}
+				});
+				if (missing) {
+					if (notice) {
+						notice.textContent = missing.name === "thrives_personal_number"
+							? "Enter the shirt number to print."
+							: "Enter the name to print.";
+					}
+					missing.focus();
+					return;
+				}
+			}
 			var body = new FormData();
 			body.append("product_id", String(productId));
 			body.append("quantity", String(qty));
-			root.querySelectorAll(".thrives-personal input[name]").forEach(function (input) {
-				var value = input.value.trim();
-				if (value) {
-					body.append(input.name, value);
+			if (personal) {
+				body.append("thrives_personal_choice", custom ? "custom" : "standard");
+				if (custom) {
+					personal.querySelectorAll(".thrives-personal input[name]").forEach(function (input) {
+						var value = input.value.trim();
+						if (value) {
+							body.append(input.name, value);
+						}
+					});
 				}
-			});
+			}
 			add.dataset.busy = "1";
 			add.classList.add("is-loading");
 			add.setAttribute("aria-busy", "true");
